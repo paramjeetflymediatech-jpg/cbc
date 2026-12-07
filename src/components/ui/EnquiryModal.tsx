@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 interface ServiceItem {
   id: number;
@@ -43,6 +44,8 @@ export default function EnquiryModal({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const fetchedRef = useRef(false);
   const prevIsOpenRef = useRef(false);
@@ -66,6 +69,7 @@ export default function EnquiryModal({
   useEffect(() => {
     if (!isOpen) {
       fetchedRef.current = false;
+      setTurnstileToken('');
       return;
     }
 
@@ -164,6 +168,12 @@ export default function EnquiryModal({
     e.preventDefault();
     setErrorMessage('');
     setRequireLogin(false);
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before submitting.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -179,6 +189,7 @@ export default function EnquiryModal({
           hospitalId,
           message,
           preferredContactTime,
+          turnstileToken,
         }),
       });
 
@@ -221,6 +232,8 @@ export default function EnquiryModal({
       setErrorMessage('Network error while submitting enquiry.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -432,6 +445,13 @@ export default function EnquiryModal({
                   className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#ec2c6c]"
                 />
               </div>
+
+              <TurnstileWidget
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+                resetKey={turnstileResetKey}
+                action="enquiry_modal"
+              />
 
               <div className="pt-2">
                 <button

@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { Hospital, IDoctor, IDoctorReview } from '@/models';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { hospitalId, doctorName, patientName, rating, comment } = body;
+    const { hospitalId, doctorName, patientName, rating, comment, turnstileToken } = body;
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!hospitalId || !doctorName || !patientName || !rating || !comment) {
       return NextResponse.json(

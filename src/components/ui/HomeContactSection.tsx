@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 export default function HomeContactSection() {
   const [formData, setFormData] = useState({
@@ -13,6 +14,8 @@ export default function HomeContactSection() {
   const [requireLogin, setRequireLogin] = useState(false);
   const [isResumed, setIsResumed] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   React.useEffect(() => {
     try {
@@ -39,6 +42,11 @@ export default function HomeContactSection() {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setStatusMsg({ type: 'error', text: 'Please complete the security verification before submitting.' });
+      return;
+    }
+
     setLoading(true);
     setStatusMsg(null);
     setRequireLogin(false);
@@ -54,6 +62,7 @@ export default function HomeContactSection() {
           city: '',
           message: formData.message,
           isGeneralContact: true,
+          turnstileToken,
         }),
       });
 
@@ -106,6 +115,8 @@ export default function HomeContactSection() {
       });
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -213,6 +224,14 @@ export default function HomeContactSection() {
                     className="w-full border border-gray-300 rounded-2xl p-4 text-sm text-gray-900 focus:outline-none focus:border-[#fd1d74] transition-colors resize-none bg-white"
                   ></textarea>
                 </div>
+
+                {/* Cloudflare Turnstile */}
+                <TurnstileWidget
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken('')}
+                  resetKey={turnstileResetKey}
+                  action="home_contact"
+                />
 
                 {/* Submit Button */}
                 <div className="flex justify-end pt-2">

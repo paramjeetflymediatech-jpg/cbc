@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { Building2, ShieldCheck, AlertCircle, Loader2, KeyRound, CheckCircle2, FileText, Eye, EyeOff } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 function LoginFormContent() {
   const router = useRouter();
@@ -16,6 +17,8 @@ function LoginFormContent() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [pendingEnquiryInfo, setPendingEnquiryInfo] = useState<{ patientName?: string; hospitalName?: string } | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     // 1. Check query param email
@@ -43,13 +46,19 @@ function LoginFormContent() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before signing in.');
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       });
 
       const data = await res.json();
@@ -57,6 +66,8 @@ function LoginFormContent() {
       if (!res.ok) {
         setErrorMessage(data.error || 'Login failed. Please check credentials.');
         setLoading(false);
+        setTurnstileToken('');
+        setTurnstileResetKey((prev) => prev + 1);
         return;
       }
 
@@ -95,6 +106,8 @@ function LoginFormContent() {
     } catch {
       setErrorMessage('Network error during login.');
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -173,6 +186,13 @@ function LoginFormContent() {
             </button>
           </div>
         </div>
+
+        <TurnstileWidget
+          onVerify={setTurnstileToken}
+          onExpire={() => setTurnstileToken('')}
+          resetKey={turnstileResetKey}
+          action="login"
+        />
 
         <div className="pt-2">
           <button

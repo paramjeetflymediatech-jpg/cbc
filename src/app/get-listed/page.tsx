@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import GoogleAddressMapPicker from '@/components/ui/GoogleAddressMapPicker';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 import { Building2, CheckCircle2, AlertCircle, Loader2, ShieldCheck, Users, Stethoscope, Globe, Award, Sparkles } from 'lucide-react';
 
 interface ServiceItem {
@@ -36,6 +37,8 @@ export default function GetListedPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     // Fetch Medical Services
@@ -257,6 +260,12 @@ export default function GetListedPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before submitting registration.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -277,6 +286,7 @@ export default function GetListedPage() {
           contactPersonName,
           contactPersonPhone,
           services: selectedServices,
+          turnstileToken,
         }),
       });
 
@@ -291,6 +301,8 @@ export default function GetListedPage() {
       setErrorMessage('Network error during registration.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -691,6 +703,16 @@ export default function GetListedPage() {
                       </label>
                     ))}
                   </div>
+                </div>
+
+                {/* Cloudflare Turnstile */}
+                <div className="pt-2">
+                  <TurnstileWidget
+                    onVerify={setTurnstileToken}
+                    onExpire={() => setTurnstileToken('')}
+                    resetKey={turnstileResetKey}
+                    action="hospital_register"
+                  />
                 </div>
 
                 {/* Submit Action */}

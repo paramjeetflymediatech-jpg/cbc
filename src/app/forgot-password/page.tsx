@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { KeyRound, CheckCircle2, AlertCircle, Loader2, ArrowLeft, Mail } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 function ForgotPasswordContent() {
   const router = useRouter();
@@ -14,6 +15,8 @@ function ForgotPasswordContent() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     const qEmail = searchParams.get('email');
@@ -24,13 +27,19 @@ function ForgotPasswordContent() {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before submitting.');
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
 
       const data = await res.json();
@@ -47,6 +56,8 @@ function ForgotPasswordContent() {
       setErrorMessage('Network error while requesting password reset.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -115,6 +126,13 @@ function ForgotPasswordContent() {
               <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3.5 pointer-events-none" />
             </div>
           </div>
+
+          <TurnstileWidget
+            onVerify={setTurnstileToken}
+            onExpire={() => setTurnstileToken('')}
+            resetKey={turnstileResetKey}
+            action="forgot_password"
+          />
 
           <div className="pt-2">
             <button

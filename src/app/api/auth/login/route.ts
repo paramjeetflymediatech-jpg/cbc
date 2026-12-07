@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User, Hospital } from '@/models';
 import { comparePassword, signToken, hashPassword } from '@/lib/auth';
+import { requireTurnstile } from '@/lib/turnstile';
 import fs from 'fs';
 import path from 'path';
 
@@ -117,9 +118,13 @@ async function syncAdminUser(targetEmail: string, newPlainPass: string) {
 
 export async function POST(req: Request) {
   try {
-    await connectDB();
     const body = await req.json().catch(() => ({}));
-    const { email, password } = body;
+    const { email, password, turnstileToken } = body;
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
+
+    await connectDB();
 
     const inputEmail = cleanString(email).toLowerCase();
     const inputPass = cleanString(password);

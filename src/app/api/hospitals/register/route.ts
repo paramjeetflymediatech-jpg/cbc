@@ -4,11 +4,16 @@ import { Hospital, User, HospitalService } from '@/models';
 import { hashPassword } from '@/lib/auth';
 import { sendHospitalRegistrationEmail } from '@/lib/mailer';
 import { ensureLocationMasterExists, isIndiaLocation } from '@/lib/locationMaster';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export async function POST(req: Request) {
   try {
-    await connectDB();
     const body = await req.json();
+
+    const turnstileError = await requireTurnstile(req, body.turnstileToken);
+    if (turnstileError) return turnstileError;
+
+    await connectDB();
 
     const {
       hospitalName,

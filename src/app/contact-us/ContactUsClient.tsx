@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { Mail, Phone, MapPin, Send, CheckCircle2, Loader2, AlertCircle, RotateCcw } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 export default function ContactUsClient() {
   const [name, setName] = useState('');
@@ -15,6 +16,8 @@ export default function ContactUsClient() {
   const [requireLogin, setRequireLogin] = useState(false);
   const [isResumed, setIsResumed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   // Restore saved contact form submission after login
   React.useEffect(() => {
@@ -39,6 +42,12 @@ export default function ContactUsClient() {
     e.preventDefault();
     setErrorMessage('');
     setRequireLogin(false);
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before sending your message.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -52,6 +61,7 @@ export default function ContactUsClient() {
           city: '',
           message,
           isGeneralContact: true,
+          turnstileToken,
         }),
       });
 
@@ -91,6 +101,8 @@ export default function ContactUsClient() {
       setErrorMessage('Network error while sending message. Please try again.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -275,6 +287,13 @@ export default function ContactUsClient() {
                     className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-[#ec2c6c]"
                   />
                 </div>
+
+                <TurnstileWidget
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken('')}
+                  resetKey={turnstileResetKey}
+                  action="contact_us"
+                />
 
                 <button
                   type="submit"

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Mail, Phone, AlertTriangle, CheckCircle2, Loader2, Trash2, Lock, Eye, EyeOff } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 export default function DataDeletionClient() {
   const [email, setEmail] = useState('');
@@ -14,6 +15,8 @@ export default function DataDeletionClient() {
   const [submitted, setSubmitted] = useState(false);
   const [referenceId, setReferenceId] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,6 +32,11 @@ export default function DataDeletionClient() {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMessage('Please complete the security verification before submitting.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -40,6 +48,7 @@ export default function DataDeletionClient() {
           password,
           phone,
           reason,
+          turnstileToken,
         }),
       });
 
@@ -55,6 +64,8 @@ export default function DataDeletionClient() {
       setErrorMessage(err.message || 'Error submitting request. Please try again.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -182,6 +193,13 @@ export default function DataDeletionClient() {
           </span>
         </label>
       </div>
+
+      <TurnstileWidget
+        onVerify={setTurnstileToken}
+        onExpire={() => setTurnstileToken('')}
+        resetKey={turnstileResetKey}
+        action="data_deletion"
+      />
 
       {/* Submit Button */}
       <button

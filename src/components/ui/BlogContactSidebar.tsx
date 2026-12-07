@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Phone, Mail, Send, Loader2, CheckCircle2, AlertCircle, ShieldCheck, Stethoscope } from 'lucide-react';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 interface BlogContactSidebarProps {
   categoryName?: string | null;
@@ -22,6 +23,8 @@ export default function BlogContactSidebar({ categoryName, articleTitle }: BlogC
   const [requireLogin, setRequireLogin] = useState(false);
   const [isResumed, setIsResumed] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
 
   useEffect(() => {
     try {
@@ -45,6 +48,12 @@ export default function BlogContactSidebar({ categoryName, articleTitle }: BlogC
     e.preventDefault();
     setError('');
     setRequireLogin(false);
+
+    if (isTurnstileEnabled && !turnstileToken) {
+      setError('Please complete the security verification before submitting.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -59,6 +68,7 @@ export default function BlogContactSidebar({ categoryName, articleTitle }: BlogC
           message: `[Blog Enquiry: ${articleTitle || 'Article'}] ${message}`,
           preferredContactTime,
           isGeneralContact: true,
+          turnstileToken,
         }),
       });
 
@@ -103,6 +113,8 @@ export default function BlogContactSidebar({ categoryName, articleTitle }: BlogC
       setError('Network error sending enquiry. Please try again.');
     } finally {
       setLoading(false);
+      setTurnstileToken('');
+      setTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -283,6 +295,13 @@ export default function BlogContactSidebar({ categoryName, articleTitle }: BlogC
                 className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 focus:outline-none focus:border-[#fd1d74]"
               />
             </div>
+
+            <TurnstileWidget
+              onVerify={setTurnstileToken}
+              onExpire={() => setTurnstileToken('')}
+              resetKey={turnstileResetKey}
+              action="blog_enquiry"
+            />
 
             <button
               type="submit"

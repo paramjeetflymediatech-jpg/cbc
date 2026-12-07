@@ -3,13 +3,18 @@ import { connectDB, sequelize } from '@/lib/db';
 import { Hospital, Lead, LeadTransaction, Notification, Service, User } from '@/models';
 import { sendEnquiryEmail, sendLowLeadBalanceEmail, sendPatientCredentialsEmail, sendUserEnquiryConfirmationEmail } from '@/lib/mailer';
 import { verifyToken, signToken, hashPassword } from '@/lib/auth';
+import { requireTurnstile } from '@/lib/turnstile';
 import { Op } from 'sequelize';
 import crypto from 'crypto';
 
 export async function POST(req: Request) {
   try {
-    await connectDB();
     const body = await req.json();
+
+    const turnstileError = await requireTurnstile(req, body.turnstileToken);
+    if (turnstileError) return turnstileError;
+
+    await connectDB();
 
     const {
       patientName,

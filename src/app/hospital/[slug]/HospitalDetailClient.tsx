@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { MapPin, Phone, Globe, Star, ShieldCheck, Stethoscope, UserCheck, HelpCircle, PhoneCall, ChevronRight, CheckCircle2, AlertCircle, Loader2, Sparkles, Building2, Send, Clock, Map, Image as ImageIcon, X, ExternalLink, Tag } from 'lucide-react';
 import EnquiryModal from '@/components/ui/EnquiryModal';
+import TurnstileWidget, { isTurnstileEnabled } from '@/components/ui/TurnstileWidget';
 
 interface HospitalDetailClientProps {
   hospital: any;
@@ -61,6 +62,8 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
   const [formLoading, setFormLoading] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState(false);
+  const [sidebarTurnstileToken, setSidebarTurnstileToken] = useState('');
+  const [sidebarTurnstileResetKey, setSidebarTurnstileResetKey] = useState(0);
 
   // Doctor Review Modal State
   const [doctorsList, setDoctorsList] = useState<any[]>(hospital.doctors || []);
@@ -71,6 +74,8 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState('');
+  const [reviewTurnstileToken, setReviewTurnstileToken] = useState('');
+  const [reviewTurnstileResetKey, setReviewTurnstileResetKey] = useState(0);
 
   const reviewsSectionRef = useRef<HTMLDivElement>(null);
   const reviewsListRef = useRef<HTMLDivElement>(null);
@@ -79,6 +84,11 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
     e.preventDefault();
     if (!activeDoctorModal || !patientReviewerName.trim() || !patientComment.trim()) {
       setReviewError('Please provide your name and review comments.');
+      return;
+    }
+
+    if (isTurnstileEnabled && !reviewTurnstileToken) {
+      setReviewError('Please complete the security verification before posting your review.');
       return;
     }
 
@@ -96,6 +106,7 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
           patientName: patientReviewerName,
           rating: patientRating,
           comment: patientComment,
+          turnstileToken: reviewTurnstileToken,
         }),
       });
 
@@ -149,6 +160,8 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
       setReviewError('An unexpected error occurred while posting your review.');
     } finally {
       setSubmittingReview(false);
+      setReviewTurnstileToken('');
+      setReviewTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -223,6 +236,12 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
     e.preventDefault();
     setFormError('');
     setSidebarRequireLogin(false);
+
+    if (isTurnstileEnabled && !sidebarTurnstileToken) {
+      setFormError('Please complete the security verification before submitting.');
+      return;
+    }
+
     setFormLoading(true);
 
     try {
@@ -238,6 +257,7 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
           hospitalId: hospital.id,
           message: sidebarMessage,
           preferredContactTime: sidebarTime,
+          turnstileToken: sidebarTurnstileToken,
         }),
       });
 
@@ -284,6 +304,8 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
       setFormError('Network error submitting enquiry.');
     } finally {
       setFormLoading(false);
+      setSidebarTurnstileToken('');
+      setSidebarTurnstileResetKey((prev) => prev + 1);
     }
   };
 
@@ -1108,6 +1130,13 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
                     />
                   </div>
 
+                  <TurnstileWidget
+                    onVerify={setSidebarTurnstileToken}
+                    onExpire={() => setSidebarTurnstileToken('')}
+                    resetKey={sidebarTurnstileResetKey}
+                    action="hospital_enquiry"
+                  />
+
                   <button
                     type="submit"
                     disabled={formLoading || isExhausted}
@@ -1191,7 +1220,10 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
 
               <button
                 type="button"
-                onClick={() => setActiveDoctorModal(null)}
+                onClick={() => {
+                  setActiveDoctorModal(null);
+                  setReviewTurnstileToken('');
+                }}
                 className="p-1.5 sm:p-2 text-gray-400 hover:text-white bg-white/10 hover:bg-white/20 rounded-full transition-colors cursor-pointer flex-shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -1291,6 +1323,13 @@ export default function HospitalDetailClient({ hospital, initialServiceId }: Hos
                       className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-medium focus:outline-none focus:border-[#b02151] resize-none"
                     />
                   </div>
+
+                  <TurnstileWidget
+                    onVerify={setReviewTurnstileToken}
+                    onExpire={() => setReviewTurnstileToken('')}
+                    resetKey={reviewTurnstileResetKey}
+                    action="doctor_review"
+                  />
 
                   <button
                     type="submit"

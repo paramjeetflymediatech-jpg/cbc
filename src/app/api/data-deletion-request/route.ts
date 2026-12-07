@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
 import { User, Lead } from '@/models';
 import { comparePassword } from '@/lib/auth';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export async function POST(req: Request) {
   try {
-    const { email, password, phone, reason } = await req.json();
+    const { email, password, phone, reason, turnstileToken } = await req.json();
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json(

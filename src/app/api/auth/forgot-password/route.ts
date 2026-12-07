@@ -3,12 +3,17 @@ import { connectDB } from '@/lib/db';
 import { User, Lead } from '@/models';
 import { hashPassword } from '@/lib/auth';
 import { sendPasswordResetEmail } from '@/lib/mailer';
+import { requireTurnstile } from '@/lib/turnstile';
 
 export async function POST(req: Request) {
   try {
-    await connectDB();
     const body = await req.json();
-    const { email } = body;
+    const { email, turnstileToken } = body;
+
+    const turnstileError = await requireTurnstile(req, turnstileToken);
+    if (turnstileError) return turnstileError;
+
+    await connectDB();
 
     if (!email || typeof email !== 'string' || !email.includes('@')) {
       return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
